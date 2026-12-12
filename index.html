@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<title>Закрытый просмотр</title>
+<style>
+html{background:#121116;color:#f4edf9;font:16px system-ui}body{display:grid;place-items:center;min-height:96vh;margin:0}main{max-width:28rem;text-align:center;padding:1.75rem}svg{color:#c4a0f4}h1{font-size:1.35rem;font-weight:550;margin-top:1.1rem}p{line-height:1.6;color:#beb6ca;font-size:.95rem}progress{width:100%;height:.4rem;accent-color:#c4a0f4}
+body{background:radial-gradient(ellipse at 50% 35%,#332342,transparent 58%)}main{width:min(80vw,330px);border:1px solid #ffffff20;background:#15121ecc;border-radius:26px;box-shadow:0 30px 90px #07031466}
+input,button{box-sizing:border-box;width:100%;border-radius:13px;font:inherit;padding:14px;outline-offset:3px;outline-color:#ccb1f9}
+input{border:1px solid #ffffff33;text-align:center;background:#090810;color:white;letter-spacing:.42em}
+button{border:none;background:#d7bafa;color:#241834;font-weight:600;cursor:pointer;margin:12px 0}
+button:disabled{opacity:.6}progress{margin-top:12px}
+</style></head>
+<body><main><svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="13" width="20" height="16" rx="4"/><path d="M10 13V9a6 6 0 0112 0v4M16 19v4"/></svg>
+<h1>Закрытый просмотр</h1><p>Откройте полную ссылку, которую вам прислали.</p><form hidden><input autofocus type="password" aria-label="Пароль" autocomplete="off" inputmode="numeric" required maxlength="32"><button type="submit">Войти</button></form><progress hidden></progress></main>
+<script>
+(async()=>{
+ const token=location.hash.slice(1),notice=document.querySelector('p'),bar=document.querySelector('progress')
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(token))return
+ const form=document.querySelector('form'),field=form.querySelector('input'),submit=form.querySelector('button')
+ notice.textContent='Введите пароль для входа в студию'
+ form.hidden=false;field.focus()
+ let bytes
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ if(submit.disabled)return
+ submit.disabled=true;field.disabled=true
+ try{
+  const bits=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0))
+  const input=await crypto.subtle.importKey('raw',new TextEncoder().encode(field.value),'PBKDF2',false,['deriveKey'])
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bits,iterations:600000,hash:'SHA-256'},input,{name:'AES-GCM',length:256},false,['decrypt'])
+  if(!bytes){
+  bar.hidden=false;notice.textContent='Загружаем зашифрованный файл…'
+  const response=await fetch('./data.bin',{referrerPolicy:'no-referrer'})
+  if(!response.ok)throw Error('offline')
+  let size=Number(response.headers.get('content-length')),received=0,chunks=[],reader=response.body.getReader()
+  while(true){let part=await reader.read();if(part.done)break;chunks.push(part.value);received+=part.value.length;if(size)bar.value=received/size}
+  bytes=new Uint8Array(await new Blob(chunks).arrayBuffer())
+  }
+  let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
+  notice.textContent='Подготовка сцены…'
+  let html=new TextDecoder().decode(plain)
+  field.value="";document.open();document.write(html);document.close()
+ }catch(err){
+  field.disabled=false;submit.disabled=false;field.value='';field.focus();bar.hidden=true;notice.textContent=err.name==='OperationError'?'Неверный пароль или неполная ссылка. Попробуйте ещё раз.':'Не удалось открыть файл. Проверьте подключение и обновите страницу.'
+ }
+}
+})()
+</script></body></html>
