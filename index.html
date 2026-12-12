@@ -13,7 +13,7 @@ button{border:none;background:#d7bafa;color:#241834;font-weight:600;cursor:point
 button:disabled{opacity:.6}progress{margin-top:12px}
 </style></head>
 <body><main><svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="13" width="20" height="16" rx="4"/><path d="M10 13V9a6 6 0 0112 0v4M16 19v4"/></svg>
-<h1>Закрытый просмотр</h1><p>Откройте полную ссылку, которую вам прислали.</p><form hidden><input autofocus type="password" aria-label="Пароль" autocomplete="off" inputmode="numeric" required maxlength="32"><button type="submit">Войти</button></form><progress hidden></progress></main>
+<h1>Закрытый просмотр</h1><p>Откройте полную ссылку, которую вам прислали.</p><form hidden><input autofocus type="password" aria-label="Пароль" autocomplete="off" inputmode="numeric" required maxlength="32"><button type="submit">Войти со звуком</button></form><progress hidden></progress></main>
 <script>
 (async()=>{
  const token=location.hash.slice(1),notice=document.querySelector('p'),bar=document.querySelector('progress')
@@ -22,6 +22,7 @@ button:disabled{opacity:.6}progress{margin-top:12px}
  notice.textContent='Введите пароль для входа в студию'
  form.hidden=false;field.focus()
  let bytes
+ let preload=fetch('./data.bin?v=2',{referrerPolicy:'no-referrer'}).catch(()=>null)
  form.onsubmit=async e=>{
  e.preventDefault()
  if(submit.disabled)return
@@ -32,7 +33,7 @@ button:disabled{opacity:.6}progress{margin-top:12px}
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bits,iterations:600000,hash:'SHA-256'},input,{name:'AES-GCM',length:256},false,['decrypt'])
   if(!bytes){
   bar.hidden=false;notice.textContent='Загружаем зашифрованный файл…'
-  const response=await fetch('./data.bin',{referrerPolicy:'no-referrer'})
+  const response=await preload||await fetch('./data.bin?v=2',{referrerPolicy:'no-referrer'});preload=null
   if(!response.ok)throw Error('offline')
   let size=Number(response.headers.get('content-length')),received=0,chunks=[],reader=response.body.getReader()
   while(true){let part=await reader.read();if(part.done)break;chunks.push(part.value);received+=part.value.length;if(size)bar.value=received/size}
